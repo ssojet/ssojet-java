@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gradle-dependencies:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # The starter targets Spring Boot 3; moving to Boot 4 is a deliberate, separate change.
+      - dependency-name: "org.springframework.boot:*"
+        update-types: [version-update:semver-major]
+      # Jackson 3 changed group IDs and packages.
+      - dependency-name: "com.fasterxml.jackson*"
+        update-types: [version-update:semver-major]
+      # The tests use JUnit 5.
+      - dependency-name: "org.junit:*"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

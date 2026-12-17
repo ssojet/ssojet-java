@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (JDK 21) and test on JDK ${{ matrix.test-java }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        test-java: ["17", "21", "25"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          # The last one listed becomes JAVA_HOME and runs Gradle; the tests run on matrix.test-java.
+          java-version: |
+            ${{ matrix.test-java }}
+            21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build (format, Checkstyle, Error Prone, tests, coverage, Javadoc, jars)
+        run: >-
+          ./gradlew build
+          -PtestJavaVersion=${{ matrix.test-java }}
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_${{ matrix.test-java }}_X64
+          -Porg.gradle.java.installations.auto-download=false
+      - name: Publish to a local repository
+        if: matrix.test-java == '21'
+        run: ./gradlew publishAllPublicationsToBuildRepoRepository
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.test-java == '21'
+        with:
+          name: maven-repository
+          path: build/repo
+          retention-days: 7
