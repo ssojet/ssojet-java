@@ -1,6 +1,7 @@
 package com.ssojet.spring;
 
 import com.ssojet.oidc.SSOJetClient;
+import java.net.URI;
 import java.util.List;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpMethod;
@@ -96,7 +97,10 @@ public final class SSOJetConfigurer extends AbstractHttpConfigurer<SSOJetConfigu
                 .deleteCookies("JSESSIONID")
                 .logoutSuccessHandler(
                     new SSOJetLogoutSuccessHandler(
-                        client, baseUrl(properties), properties.getPostLogoutPath())));
+                        client,
+                        baseUrl(properties),
+                        properties.getPostLogoutPath(),
+                        blankToNull(properties.getPostLogoutRedirectUri()))));
   }
 
   @Override
@@ -137,8 +141,40 @@ public final class SSOJetConfigurer extends AbstractHttpConfigurer<SSOJetConfigu
     }
   }
 
+  /**
+   * The public base URL: {@code app-base-url}, or else {@code redirect-uri} without its callback
+   * path.
+   */
   static String baseUrl(SSOJetProperties properties) {
     String url = properties.getAppBaseUrl();
+    if (isBlank(url)) {
+      url = properties.getRedirectUri();
+      String callback = properties.getCallbackPath();
+      if (callback != null && url.endsWith(callback)) {
+        url = url.substring(0, url.length() - callback.length());
+      } else {
+        URI u = URI.create(url);
+        url = u.getScheme() + "://" + u.getRawAuthority();
+      }
+    }
+    return stripTrailingSlashes(url);
+  }
+
+  /** The redirect URI: {@code redirect-uri}, or else the base URL plus the callback path. */
+  static String redirectUri(SSOJetProperties properties) {
+    String explicit = properties.getRedirectUri();
+    return isBlank(explicit) ? baseUrl(properties) + properties.getCallbackPath() : explicit;
+  }
+
+  static boolean isBlank(String s) {
+    return s == null || s.isBlank();
+  }
+
+  private static String blankToNull(String s) {
+    return isBlank(s) ? null : s;
+  }
+
+  private static String stripTrailingSlashes(String url) {
     while (url.endsWith("/")) {
       url = url.substring(0, url.length() - 1);
     }

@@ -84,6 +84,66 @@ class LoginFlowTest {
     return out;
   }
 
+  @Test
+  void loginForwardsAllowlistedParamsOnly() throws Exception {
+    String location =
+        mvc.perform(
+                get("/auth/login")
+                    .param("connection_id", "conn_1")
+                    .param("connection", "okta")
+                    .param("organization", "org_1")
+                    .param("login_hint", "a b+c@x.test&prompt=none")
+                    .param("prompt", "login")
+                    .param("max_age", "0")
+                    .param("redirect_uri", "https://evil.test/cb")
+                    .param("foo", "bar"))
+            .andExpect(status().isFound())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+    Map<String, String> q = query(location);
+    assertThat(q)
+        .containsEntry("connection_id", "conn_1")
+        .containsEntry("connection", "okta")
+        .containsEntry("organization", "org_1")
+        .containsEntry("login_hint", "a b+c@x.test&prompt=none")
+        .containsEntry("prompt", "login")
+        .containsEntry("redirect_uri", "https://app.example.com/auth/callback")
+        .doesNotContainKeys("max_age", "foo");
+    assertThat(URI.create(location).getRawQuery())
+        .doesNotContain("a b")
+        .doesNotContain("x.test&prompt");
+  }
+
+  @Test
+  void loginForwardsEachParamAlone() throws Exception {
+    for (String name : SSOJetLoginFilter.FORWARDED_PARAMS) {
+      String location =
+          mvc.perform(get("/auth/login").param(name, "v/1"))
+              .andReturn()
+              .getResponse()
+              .getRedirectedUrl();
+      assertThat(query(location)).containsEntry(name, "v/1");
+    }
+  }
+
+  @Test
+  void logoutHonoursSafeReturnToOnly() throws Exception {
+    MockHttpSession session = signIn("/", 300);
+    mvc.perform(post("/auth/logout").param("returnTo", "/bye?x=1").session(session).with(csrf()))
+        .andExpect(redirectedUrl("/bye?x=1"));
+    session = signIn("/", 300);
+    mvc.perform(
+            post("/auth/logout")
+                .param("returnTo", "https://evil.test/")
+                .session(session)
+                .with(csrf()))
+        .andExpect(redirectedUrl("/"));
+    session = signIn("/", 300);
+    mvc.perform(post("/auth/logout").param("returnTo", "//evil.test").session(session).with(csrf()))
+        .andExpect(redirectedUrl("/"));
+  }
+
   /** Runs a full login and returns the authenticated session. */
   MockHttpSession signIn(String returnTo, int expiresIn) throws Exception {
     MvcResult login =

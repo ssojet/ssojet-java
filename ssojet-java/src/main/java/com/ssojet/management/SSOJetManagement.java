@@ -45,8 +45,8 @@ import java.util.regex.Pattern;
  *
  * <pre>{@code
  * SSOJetManagement management = SSOJetManagement.builder()
- *     .clientId(System.getenv("SSOJET_M2M_CLIENT_ID"))
- *     .clientSecret(System.getenv("SSOJET_M2M_CLIENT_SECRET"))
+ *     .clientId(System.getenv("SSOJET_MANAGEMENT_CLIENT_ID"))
+ *     .clientSecret(System.getenv("SSOJET_MANAGEMENT_CLIENT_SECRET"))
  *     .build();
  * for (User user : management.iterateUsers(ListUsersParams.all())) { ... }
  * }</pre>

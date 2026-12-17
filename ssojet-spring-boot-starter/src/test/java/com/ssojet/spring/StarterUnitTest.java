@@ -132,6 +132,37 @@ class StarterUnitTest {
   }
 
   @Test
+  void logoutReturnToAndPostLogoutRedirectUri() throws Exception {
+    IDP.stubDiscovery(",\"end_session_endpoint\":\"" + SERVER.baseUrl() + "/logout\"");
+    SSOJetClient c = IDP.client("https://app.example.com");
+    SSOJetLogoutSuccessHandler h =
+        new SSOJetLogoutSuccessHandler(
+            c, "https://app.example.com", "/bye", "https://app.example.com/signed-out");
+    MockHttpServletRequest req = new MockHttpServletRequest();
+    req.setParameter("returnTo", "/after");
+    MockHttpServletResponse res = new MockHttpServletResponse();
+    h.onLogoutSuccess(req, res, null);
+    assertThat(res.getRedirectedUrl())
+        .contains("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com%2Fafter");
+
+    req = new MockHttpServletRequest();
+    req.setParameter("returnTo", "https://evil.test/");
+    res = new MockHttpServletResponse();
+    h.onLogoutSuccess(req, res, null);
+    assertThat(res.getRedirectedUrl())
+        .contains("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com%2Fsigned-out")
+        .doesNotContain("evil");
+
+    IDP.stubDiscovery("");
+    SSOJetClient local = IDP.client("https://app.example.com");
+    res = new MockHttpServletResponse();
+    new SSOJetLogoutSuccessHandler(
+            local, "https://app.example.com", "/bye", "https://app.example.com/signed-out")
+        .onLogoutSuccess(new MockHttpServletRequest(), res, null);
+    assertThat(res.getRedirectedUrl()).isEqualTo("https://app.example.com/signed-out");
+  }
+
+  @Test
   void autoConfigurationEdgeCases() {
     ApplicationContextRunner runner =
         new ApplicationContextRunner()

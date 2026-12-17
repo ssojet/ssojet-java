@@ -35,15 +35,17 @@ public class SSOJetAutoConfiguration {
   @ConditionalOnMissingBean
   @ConditionalOnProperty(prefix = "ssojet", name = "domain")
   public SSOJetClient ssojetClient(SSOJetProperties p) {
-    if (p.getAppBaseUrl() == null || p.getAppBaseUrl().isBlank()) {
-      throw new ConfigurationException("ssojet.app-base-url is required when ssojet.domain is set");
+    if (SSOJetConfigurer.isBlank(p.getAppBaseUrl())
+        && SSOJetConfigurer.isBlank(p.getRedirectUri())) {
+      throw new ConfigurationException(
+          "ssojet.app-base-url or ssojet.redirect-uri is required when ssojet.domain is set");
     }
     SSOJetClient.Builder b =
         SSOJetClient.builder()
             .domain(p.getDomain())
             .clientId(p.getClientId())
             .clientSecret(p.getClientSecret())
-            .redirectUri(SSOJetConfigurer.baseUrl(p) + p.getCallbackPath())
+            .redirectUri(SSOJetConfigurer.redirectUri(p))
             .scope(p.getScope())
             .issuer(p.getIssuer());
     if (p.getClockSkew() != null) {

@@ -12,6 +12,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * ssojet.client-secret=${SSOJET_CLIENT_SECRET}
  * ssojet.app-base-url=https://app.example.com
  * </pre>
+ *
+ * <p>Each property can also be set from the standard SSOJet environment variable through Spring's
+ * relaxed binding: {@code SSOJET_DOMAIN}, {@code SSOJET_CLIENT_ID}, {@code SSOJET_CLIENT_SECRET},
+ * {@code SSOJET_REDIRECT_URI}, {@code SSOJET_POST_LOGOUT_REDIRECT_URI}, {@code
+ * SSOJET_MANAGEMENT_CLIENT_ID}, {@code SSOJET_MANAGEMENT_CLIENT_SECRET} and {@code
+ * SSOJET_WEBHOOK_SECRET}.
  */
 @ConfigurationProperties(prefix = "ssojet")
 public class SSOJetProperties {
@@ -31,6 +37,19 @@ public class SSOJetProperties {
    */
   private String appBaseUrl;
 
+  /**
+   * The full callback URL registered in SSOJet ({@code SSOJET_REDIRECT_URI}). When unset it is
+   * {@link #appBaseUrl} plus {@link #callbackPath}. Its path should be the application's context
+   * path plus {@link #callbackPath}.
+   */
+  private String redirectUri;
+
+  /**
+   * The full URL to land on after logout ({@code SSOJET_POST_LOGOUT_REDIRECT_URI}). When unset it
+   * is {@link #appBaseUrl} plus {@link #postLogoutPath}.
+   */
+  private String postLogoutRedirectUri;
+
   /** Scopes; default {@code openid profile email offline_access}. */
   private String scope;
 
@@ -40,13 +59,16 @@ public class SSOJetProperties {
   /** Clock leeway for ID token times. */
   private Duration clockSkew = Duration.ofSeconds(60);
 
-  /** Starts a login (GET). Accepts a {@code returnTo} parameter. */
+  /**
+   * Starts a login (GET). Accepts a {@code returnTo} parameter and forwards {@code connection_id},
+   * {@code connection}, {@code organization}, {@code login_hint} and {@code prompt}.
+   */
   private String loginPath = "/auth/login";
 
   /** Receives the redirect back from SSOJet (GET). */
   private String callbackPath = "/auth/callback";
 
-  /** Ends the session (POST with a CSRF token). */
+  /** Ends the session (POST with a CSRF token). Accepts a {@code returnTo} parameter. */
   private String logoutPath = "/auth/logout";
 
   /** Where to go after logout, a path in this application. */
@@ -128,6 +150,42 @@ public class SSOJetProperties {
    */
   public void setAppBaseUrl(String appBaseUrl) {
     this.appBaseUrl = appBaseUrl;
+  }
+
+  /**
+   * The redirect URI override.
+   *
+   * @return the URI, or null
+   */
+  public String getRedirectUri() {
+    return redirectUri;
+  }
+
+  /**
+   * Sets the redirect URI override.
+   *
+   * @param redirectUri the URI
+   */
+  public void setRedirectUri(String redirectUri) {
+    this.redirectUri = redirectUri;
+  }
+
+  /**
+   * The post-logout redirect URI override.
+   *
+   * @return the URI, or null
+   */
+  public String getPostLogoutRedirectUri() {
+    return postLogoutRedirectUri;
+  }
+
+  /**
+   * Sets the post-logout redirect URI override.
+   *
+   * @param postLogoutRedirectUri the URI
+   */
+  public void setPostLogoutRedirectUri(String postLogoutRedirectUri) {
+    this.postLogoutRedirectUri = postLogoutRedirectUri;
   }
 
   /**

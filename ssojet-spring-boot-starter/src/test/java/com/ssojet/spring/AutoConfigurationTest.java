@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ssojet.management.SSOJetManagement;
 import com.ssojet.oidc.SSOJetClient;
 import com.ssojet.webhooks.WebhookVerifier;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
@@ -13,6 +15,8 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.servlet.server.CookieSameSiteSupplier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -67,6 +71,63 @@ class AutoConfigurationTest {
     plain
         .withPropertyValues("ssojet.domain=a.test", "ssojet.client-id=c", "ssojet.client-secret=s")
         .run(ctx -> assertThat(ctx).hasFailed());
+  }
+
+  @Test
+  void standardEnvironmentVariablesBind() {
+    Map<String, Object> env = new HashMap<>();
+    env.put("SSOJET_DOMAIN", "acme.auth.ssojet.com");
+    env.put("SSOJET_CLIENT_ID", "c");
+    env.put("SSOJET_CLIENT_SECRET", "s");
+    env.put("SSOJET_REDIRECT_URI", "https://app.example.com/auth/callback");
+    env.put("SSOJET_POST_LOGOUT_REDIRECT_URI", "https://app.example.com/bye");
+    env.put("SSOJET_MANAGEMENT_CLIENT_ID", "m");
+    env.put("SSOJET_MANAGEMENT_CLIENT_SECRET", "ms");
+    env.put("SSOJET_WEBHOOK_SECRET", "whsec");
+    plain
+        .withInitializer(
+            ctx ->
+                ctx.getEnvironment()
+                    .getPropertySources()
+                    .addFirst(
+                        new SystemEnvironmentPropertySource(
+                            StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, env)))
+        .run(
+            ctx -> {
+              assertThat(ctx).hasNotFailed();
+              SSOJetProperties p = ctx.getBean(SSOJetProperties.class);
+              assertThat(p.getDomain()).isEqualTo("acme.auth.ssojet.com");
+              assertThat(p.getClientId()).isEqualTo("c");
+              assertThat(p.getClientSecret()).isEqualTo("s");
+              assertThat(p.getPostLogoutRedirectUri()).isEqualTo("https://app.example.com/bye");
+              assertThat(p.getManagement().getClientId()).isEqualTo("m");
+              assertThat(p.getManagement().getClientSecret()).isEqualTo("ms");
+              assertThat(p.getWebhook().getSecret()).isEqualTo("whsec");
+              assertThat(ctx.getBean(SSOJetClient.class).redirectUri())
+                  .hasToString("https://app.example.com/auth/callback");
+              assertThat(ctx).hasSingleBean(SSOJetManagement.class);
+              assertThat(ctx).hasSingleBean(WebhookVerifier.class);
+            });
+  }
+
+  @Test
+  void redirectUriReplacesAppBaseUrl() {
+    plain
+        .withPropertyValues(
+            "ssojet.domain=acme.auth.ssojet.com",
+            "ssojet.client-id=c",
+            "ssojet.client-secret=s",
+            "ssojet.redirect-uri=https://app.example.com/ctx/auth/callback")
+        .run(
+            ctx -> {
+              assertThat(ctx.getBean(SSOJetClient.class).redirectUri())
+                  .hasToString("https://app.example.com/ctx/auth/callback");
+              assertThat(SSOJetConfigurer.baseUrl(ctx.getBean(SSOJetProperties.class)))
+                  .isEqualTo("https://app.example.com/ctx");
+            });
+    SSOJetProperties p = new SSOJetProperties();
+    p.setRedirectUri("https://app.example.com/other/cb");
+    assertThat(SSOJetConfigurer.baseUrl(p)).isEqualTo("https://app.example.com");
   }
 
   @Test

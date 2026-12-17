@@ -32,4 +32,8 @@ First release of `com.ssojet:ssojet-java` and `com.ssojet:ssojet-spring-boot-sta
   five-minute tolerance.
 - Spring Boot 3 starter: auto-configured beans, login and callback endpoints,
   POST-only logout with CSRF, session regeneration at login, `SameSite=Lax`
-  session cookie, `SSOJetTokenService` for refreshed access tokens.
+  session cookie, `SSOJetTokenService` for refreshed access tokens. Binds the
+  standard `SSOJET_*` environment variables (including `SSOJET_REDIRECT_URI`,
+  `SSOJET_POST_LOGOUT_REDIRECT_URI` and `SSOJET_MANAGEMENT_CLIENT_ID`/`_SECRET`);
+  `/auth/login` forwards `connection_id`, `connection`, `organization`,
+  `login_hint` and `prompt`; `/auth/logout` accepts a same-origin `returnTo`.

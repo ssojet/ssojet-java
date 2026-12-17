@@ -40,7 +40,7 @@ Maven:
 ## Spring Boot quickstart
 
 ```properties
-ssojet.domain=acme.auth.ssojet.com
+ssojet.domain=${SSOJET_DOMAIN}
 ssojet.client-id=${SSOJET_CLIENT_ID}
 ssojet.client-secret=${SSOJET_CLIENT_SECRET}
 # Public URL of this app (with any context path). Register
@@ -55,7 +55,32 @@ adds three endpoints.
 |---|---|---|
 | `/auth/login?returnTo=/path` | GET | Starts a login and redirects to SSOJet |
 | `/auth/callback` | GET | Completes the login, then redirects to `returnTo` |
-| `/auth/logout` | POST + CSRF token | Ends the session |
+| `/auth/logout` | POST + CSRF token | Ends the session, then redirects to `returnTo` (a same-origin path) or the post-logout page |
+
+The login endpoint forwards `connection_id`, `connection`, `organization`,
+`login_hint` and `prompt` to SSOJet's authorization request (for example
+`/auth/login?organization=org_123&returnTo=/dashboard`); any other query
+parameter is ignored. `returnTo` must be a same-origin path; anything else
+becomes `/`.
+
+### Environment variables
+
+Spring's relaxed binding maps the standard SSOJet environment variables onto
+the `ssojet.*` properties, so with these set no properties file is needed:
+
+| Environment variable | Property |
+|---|---|
+| `SSOJET_DOMAIN` | `ssojet.domain` |
+| `SSOJET_CLIENT_ID` | `ssojet.client-id` |
+| `SSOJET_CLIENT_SECRET` | `ssojet.client-secret` |
+| `SSOJET_REDIRECT_URI` | `ssojet.redirect-uri` (full callback URL; replaces `app-base-url` + `callback-path`) |
+| `SSOJET_POST_LOGOUT_REDIRECT_URI` | `ssojet.post-logout-redirect-uri` |
+| `SSOJET_MANAGEMENT_CLIENT_ID` | `ssojet.management.client-id` |
+| `SSOJET_MANAGEMENT_CLIENT_SECRET` | `ssojet.management.client-secret` |
+| `SSOJET_WEBHOOK_SECRET` | `ssojet.webhook.secret` |
+
+The starter keeps the session server-side (the servlet session), so it needs
+no `SSOJET_SESSION_ENCRYPTION_KEY`; that key is for `CookieSealer` below.
 
 ```java
 @GetMapping("/me")
@@ -136,7 +161,7 @@ Without server-side sessions, seal the transaction into a short-lived
 cookie (HttpOnly, Secure, SameSite=Lax):
 
 ```java
-CookieSealer sealer = CookieSealer.create(List.of(System.getenv("SSOJET_COOKIE_SECRET"))); // >= 32 random chars
+CookieSealer sealer = CookieSealer.create(List.of(System.getenv("SSOJET_SESSION_ENCRYPTION_KEY"))); // >= 32 random chars
 String value = sealer.sealTransaction(login.transaction(), SSOJetClient.TRANSACTION_TTL);
 LoginTransaction tx = sealer.unsealTransaction(cookieValue); // throws SessionException if tampered or expired
 ```
@@ -152,8 +177,8 @@ starts working without an SDK release once SSOJet advertises one.
 
 ```java
 SSOJetManagement management = SSOJetManagement.builder()
-    .clientId(System.getenv("SSOJET_M2M_CLIENT_ID"))
-    .clientSecret(System.getenv("SSOJET_M2M_CLIENT_SECRET"))
+    .clientId(System.getenv("SSOJET_MANAGEMENT_CLIENT_ID"))
+    .clientSecret(System.getenv("SSOJET_MANAGEMENT_CLIENT_SECRET"))
     .retry(RetryOptions.of(2))          // optional: retries are off by default
     .build();
 

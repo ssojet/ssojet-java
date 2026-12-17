@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -35,6 +36,13 @@ import org.springframework.web.util.UrlPathHelper;
 public final class SSOJetLoginFilter extends OncePerRequestFilter {
   /** Session attribute holding pending login transactions. */
   static final String TRANSACTIONS_ATTRIBUTE = SSOJetLoginFilter.class.getName() + ".TRANSACTIONS";
+
+  /**
+   * Query parameters of the login endpoint that are forwarded to the authorization request. Nothing
+   * else is forwarded.
+   */
+  static final List<String> FORWARDED_PARAMS =
+      List.of("connection_id", "connection", "organization", "login_hint", "prompt");
 
   /** Pending logins per session; the oldest is dropped beyond this (several tabs). */
   static final int MAX_PENDING_LOGINS = 5;
@@ -84,6 +92,12 @@ public final class SSOJetLoginFilter extends OncePerRequestFilter {
   private void login(HttpServletRequest request, HttpServletResponse response) throws IOException {
     LoginOptions.Builder options =
         LoginOptions.builder().returnTo(request.getParameter("returnTo"));
+    for (String name : FORWARDED_PARAMS) {
+      String value = request.getParameter(name);
+      if (value != null && !value.isEmpty()) {
+        options.param(name, value);
+      }
+    }
     LoginRequest login;
     try {
       login = client.startLogin(options.build());
