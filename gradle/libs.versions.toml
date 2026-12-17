@@ -1,0 +1,27 @@
+[versions]
+nimbus = "10.11.1"
+jackson = "2.23.1"
+spring-boot = "3.5.16"
+junit = "5.14.5"
+assertj = "3.27.7"
+wiremock = "3.13.3"
+errorprone = "2.54.0"
+checkstyle = "14.5.0"
+google-java-format = "1.28.0"
+jacoco = "0.8.16"
+
+[libraries]
+nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus" }
+jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind" }
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+wiremock = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+
+[plugins]
+spotless = { id = "com.diffplug.spotless", version = "8.12.0" }
+errorprone = { id = "net.ltgt.errorprone", version = "5.2.0" }
