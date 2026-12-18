@@ -8,7 +8,7 @@ plugins {
 
 allprojects {
     group = "com.ssojet"
-    version = "0.1.0-SNAPSHOT"
+    version = "0.1.0"
 }
 
 val catalog = the<VersionCatalogsExtension>().named("libs")
@@ -16,6 +16,7 @@ val catalog = the<VersionCatalogsExtension>().named("libs")
 subprojects {
     apply(plugin = "java-library")
     apply(plugin = "maven-publish")
+    apply(plugin = "signing")
     apply(plugin = "jacoco")
     apply(plugin = "checkstyle")
     apply(plugin = "com.diffplug.spotless")
@@ -151,6 +152,7 @@ subprojects {
                     }
                     developers {
                         developer {
+                            id.set("ssojet")
                             name.set("SSOJet")
                             organization.set("SSOJet")
                             organizationUrl.set("https://ssojet.com")
@@ -159,6 +161,7 @@ subprojects {
                     scm {
                         url.set("https://github.com/ssojet/ssojet-java")
                         connection.set("scm:git:https://github.com/ssojet/ssojet-java.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/ssojet/ssojet-java.git")
                     }
                     issueManagement {
                         system.set("GitHub")
@@ -173,6 +176,19 @@ subprojects {
                 name = "buildRepo"
                 url = uri(rootProject.layout.buildDirectory.dir("repo"))
             }
+        }
+    }
+
+    // Maven Central requires a PGP signature on every artifact. The release
+    // workflow supplies the key in MAVEN_GPG_PRIVATE_KEY (ASCII-armored) and
+    // MAVEN_GPG_PASSPHRASE; without them (local builds, CI) nothing is signed.
+    val signingKey = providers.environmentVariable("MAVEN_GPG_PRIVATE_KEY")
+    val signingPassphrase = providers.environmentVariable("MAVEN_GPG_PASSPHRASE")
+    extensions.configure<SigningExtension> {
+        isRequired = signingKey.isPresent
+        if (signingKey.isPresent) {
+            useInMemoryPgpKeys(signingKey.get(), signingPassphrase.orNull)
+            sign(the<PublishingExtension>().publications)
         }
     }
 }
